@@ -168,6 +168,19 @@ function drtStart() {
   fix(); DRT.fixTimer = setInterval(fix, 1000);
 }
 
+/** The car screen following the phone's Demo: the made-up map only. The phone drives along it and sends the fixes. */
+function drtMapOnly() {
+  drtStop();
+  const R = drtBuild(), O = { lat: 51.5072, lon: -0.1276 };
+  OSM.fixture = true;
+  OSM.O = O; OSM.ways.clear(); OSM.nodeWays.clear(); OSM.feats.clear(); OSM.path = null; OSM.Hs = null; OSM.prevFixAt = 0;
+  const ll = p => ({ lat: O.lat + p.y / 110540, lon: O.lon + p.x / (111320 * Math.cos(O.lat * Math.PI / 180)) });
+  osmLoad({ elements: [
+    ...R.ways.map(w => ({ type: 'way', id: w.id, tags: w.tags, nodes: w.pts.map(p => p.id), geometry: w.pts.map(ll) })),
+    ...R.feats.map((f, i) => ({ type: 'node', id: 9000 + i, ...ll(f.p), tags: f.kind === 'lights' ? { highway: 'traffic_signals' } : f.kind === 'mini' ? { highway: 'mini_roundabout' } : f.kind === 'speedcam' ? { highway: 'speed_camera', maxspeed: '30 mph' } : f.kind === 'redcam' ? { highway: 'speed_camera', speed_camera: 'traffic_signals' } : { highway: 'crossing', crossing: 'uncontrolled', crossing_ref: 'zebra' } })),
+  ] });
+}
+
 function drtStop() {
   if (!DRT.on) return;
   clearInterval(DRT.timer); clearInterval(DRT.fixTimer);

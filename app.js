@@ -623,6 +623,7 @@ function startDemo() {
     if (typeof demoApply === 'function') demoApply(S.data);
     S.lastUpdate = Date.now();
     render();
+    LeafDash.emit('data', S.data);                       // e.g. the car screen follows the phone's Demo (add-ons never send in Demo)
   }, 500);
   log('Demo mode started (simulated data)');
 }

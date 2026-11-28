@@ -19,6 +19,9 @@
 
 const CAR = {
   isCar: new URLSearchParams(location.search).has('car'),
+  // index.html?car&demo: the car screen on its own, running its own Demo (for checking the layout in a browser
+  // sized like the car's screen, e.g. 800 × 480, with no phone)
+  alone: new URLSearchParams(location.search).has('car') && new URLSearchParams(location.search).has('demo'),
   phoneAt: 0, phoneMode: null, live: false, menu: false,
 };
 
@@ -55,7 +58,8 @@ if (!CAR.isCar && typeof window.LeafNative?.toCar === 'function') {
   LeafDash.on('data', () => { if (Date.now() - lastSent >= 200) flush(); });
   // the car screen has just (re)loaded and has nothing: send everything now (from the app, so not held back)
   window.__leafCarHello = () => { last = {}; lastFull = 0; lastX = ''; flush(); };
-  LeafDash.on('gps', g => { if (!g.fake && carOn()) send({ k: 'gps', lat: g.lat, lon: g.lon, hdg: g.hdg, spd: g.spd }); });
+  // real fixes; in Demo, the demo route's made-up ones too (the car screen draws the same made-up map)
+  LeafDash.on('gps', g => { if ((!g.fake || (S.mode === 'demo' && !S.replay)) && carOn()) send({ k: 'gps', lat: g.lat, lon: g.lon, hdg: g.hdg, spd: g.spd, fake: !!g.fake }); });
   LeafDash.on('mode', m => { last = {}; lastFull = 0; try { window.LeafNative.carMode?.(m, SET.carZoom || 'normal'); } catch {} if (carOn()) send({ k: 'mode', mode: m }); });
   setInterval(() => { if (carOn() && Date.now() - lastHb > 900) hb(); }, 1000);   // while nothing is coming in
   try { window.LeafNative.carMode?.(S.mode, SET.carZoom || 'normal'); } catch {}
@@ -69,22 +73,26 @@ function carMsg(text) {
   el.classList.toggle('hidden', !text);
 }
 
-function carGoLive() {
-  if (CAR.live) return;
-  if (S.mode === 'demo' && typeof stopDemo === 'function') stopDemo();
+/** Follow the phone: its live values, or (demo) its Demo, on the same made-up map. */
+function carGoLive(demo = false) {
+  if (CAR.live && CAR.demoMap === demo) return;
+  if (S.mode === 'demo' && !CAR.live && typeof stopDemo === 'function') stopDemo();
   if (typeof drtStop === 'function') drtStop();
   OSM.fixture = false; OSM.path = null; OSM.ways.clear(); OSM.nodeWays.clear(); OSM.feats.clear(); OSM.O = null; OSM.fetchAt = null;
   S.data = {};
   S.mirror = true;                  // tells the demo route not to start, and the speed it's the car's
+  CAR.live = false;
   setMode('demo');                  // draws like Demo (nothing polls, nothing is saved), fed by the phone
-  CAR.live = true;
-  if (typeof hisLoad === 'function') hisLoad();   // the real driving history (range, costs), not Demo's
+  CAR.live = true; CAR.demoMap = demo;
+  if (demo) { if (typeof drtMapOnly === 'function') drtMapOnly(); }
+  else if (typeof hisLoad === 'function') hisLoad();   // the real driving history (range, costs), not Demo's
   carMsg(null);
 }
 function carLeaveLive() {
   if (!CAR.live) return;
-  CAR.live = false;
+  CAR.live = false; CAR.demoMap = false;
   S.mirror = false;
+  if (typeof drtStop === 'function') drtStop();
   setMode('off');
 }
 function carStopDemo() { if (S.mode === 'demo' && !CAR.live) { stopDemo(); setMode('off'); } }
@@ -92,8 +100,8 @@ function carStopDemo() { if (S.mode === 'demo' && !CAR.live) { stopDemo(); setMo
 /** The phone's state decides what the car screen shows. */
 function carFollow(mode) {
   CAR.phoneMode = mode; CAR.phoneAt = Date.now();
-  if (mode === 'on') carGoLive();
-  else if (mode === 'demo') { carLeaveLive(); if (S.mode !== 'demo') startDemo(); carMsg(null); }
+  if (mode === 'on') carGoLive(false);
+  else if (mode === 'demo') { carGoLive(true); carMsg(null); }   // the phone's Demo (its test panel drives this screen too)
   else {
     carLeaveLive(); carStopDemo();
     carMsg(mode === 'busy' ? ['Connecting…', 'The phone is connecting to the adapter.'] : ['Not connected', 'Tap Connect adapter in Leaf Dash on your phone.']);
@@ -101,7 +109,7 @@ function carFollow(mode) {
 }
 
 window.__leafFromPhone = text => {
-  if (!CAR.isCar) return;
+  if (!CAR.isCar || CAR.alone) return;
   let m; try { m = typeof text === 'string' ? JSON.parse(text) : text; } catch { return; }
   if (m.mode && m.mode !== CAR.phoneMode) carFollow(m.mode);
   if (m.zoom && /^(small|normal|large)$/.test(m.zoom)) SET.carZoom = m.zoom;   // Car screen road size, chosen on the phone
@@ -115,7 +123,7 @@ window.__leafFromPhone = text => {
     LeafDash.emit('data', S.data);
   } else if (m.k === 'gps' && CAR.live && m.lat != null) {
     if (m.spd != null && !Number.isNaN(m.spd)) { SPD.mps = Math.max(0, m.spd); SPD.at = Date.now(); }
-    osmOnFix(m.lat, m.lon, m.hdg ?? null, m.spd ?? null);
+    osmOnFix(m.lat, m.lon, m.hdg ?? null, m.spd ?? null, !!CAR.demoMap);   // the made-up map only takes made-up fixes
   }
 };
 
@@ -179,8 +187,8 @@ if (CAR.isCar) {
     pager.children[1].disabled = scrollY + innerHeight >= document.documentElement.scrollHeight - 4;
   };
   setInterval(pagerTick, 400); addEventListener('scroll', pagerTick, { passive: true });
-  carMsg(['Open Leaf Dash on your phone', 'The car screen shows what the phone app reads from the car.']);
-  setInterval(() => { if (CAR.live && typeof hisLoad === 'function') hisLoad(); }, 60000);   // the phone keeps it up to date
+  if (!CAR.alone) carMsg(['Open Leaf Dash on your phone', 'The car screen shows what the phone app reads from the car.']);
+  setInterval(() => { if (CAR.live && !CAR.demoMap && typeof hisLoad === 'function') hisLoad(); }, 60000);   // the phone keeps it up to date
   setInterval(() => {
     if (CAR.phoneMode != null && Date.now() - CAR.phoneAt > 4000) {
       CAR.phoneMode = null; carLeaveLive(); carStopDemo();
