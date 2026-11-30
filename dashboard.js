@@ -143,6 +143,30 @@ function tileSize(t) {
   return { w: Math.min(c, adv ? (t.w || w.w) : w.w), h: adv ? (t.h || w.h) : w.h };
 }
 
+/**
+ * Where each tile goes: the same "first place it fits" order the grid uses, then any holes left are filled by
+ * growing the tile above (down) or beside (across) into them, so rows end flush instead of leaving gaps.
+ * Returns { r, c, w, h } per tile (0-based row and column).
+ */
+function packDash(sizes, cols) {
+  const occ = [], at = (r, x) => (occ[r] || [])[x] || 0;
+  const fits = (r, x, w, h) => { if (x + w > cols) return false; for (let i = 0; i < h; i++) for (let j = 0; j < w; j++) if (at(r + i, x + j)) return false; return true; };
+  const put = (p, n) => { for (let i = 0; i < p.h; i++) for (let j = 0; j < p.w; j++) (occ[p.r + i] ||= [])[p.c + j] = n; };
+  const out = sizes.map((s, i) => {
+    for (let r = 0; r < 500; r++) for (let x = 0; x < cols; x++) if (fits(r, x, s.w, s.h)) { const p = { r, c: x, w: s.w, h: s.h }; put(p, i + 1); return p; }
+    return { r: 0, c: 0, w: s.w, h: s.h };
+  });
+  const rows = occ.length;
+  for (let r = 0; r < rows; r++) for (let x = 0; x < cols; x++) {
+    if (at(r, x)) continue;
+    const up = r > 0 ? at(r - 1, x) : 0, pu = up && out[up - 1];
+    if (pu && pu.r + pu.h === r && [...Array(pu.w)].every((_, j) => !at(r, pu.c + j))) { pu.h++; put(pu, up); continue; }
+    const left = x > 0 ? at(r, x - 1) : 0, pl = left && out[left - 1];
+    if (pl && pl.c + pl.w === x && [...Array(pl.h)].every((_, i) => !at(pl.r + i, x))) { pl.w++; put(pl, left); }
+  }
+  return out;
+}
+
 /** Rebuild tiles if the set/order/sizes changed, then refresh their contents. */
 function renderDash() {
   const el = $('dash');
@@ -153,9 +177,12 @@ function renderDash() {
     el.dataset.sig = sig;
     el.classList.toggle('editing', DASH.edit);
     el.classList.toggle('advanced', SET.layoutMode === 'advanced');
+    // placed exactly, with the gaps filled (not while editing: tiles keep their own sizes there)
+    const placed = DASH.edit ? null : packDash(L.map(tileSize), cols());
     el.innerHTML = L.map((t, i) => {
-      const s = tileSize(t);
-      return `<div class="w" data-i="${i}" data-id="${t.id}" style="grid-column:span ${s.w};grid-row:span ${s.h}">
+      const s = tileSize(t), p = placed?.[i];
+      const at = p ? `grid-column:${p.c + 1} / span ${p.w};grid-row:${p.r + 1} / span ${p.h}` : `grid-column:span ${s.w};grid-row:span ${s.h}`;
+      return `<div class="w${p && p.h > s.h ? ' tall' : ''}" data-i="${i}" data-id="${t.id}" style="${at}">
         <div class="w-body"></div>
         ${DASH.edit ? `<span class="w-h" aria-label="Drag to move">⠿</span><button class="w-x" data-x="${i}" aria-label="Remove">×</button>
           ${SET.layoutMode === 'advanced' ? '<span class="w-rs" aria-label="Resize"></span>' : ''}` : ''}

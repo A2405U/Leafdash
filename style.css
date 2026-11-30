@@ -324,6 +324,9 @@ label.btn { cursor: pointer; }
 .cd-list em { font-style: normal; text-align: right; }
 .drive-tag.epedal { top: 152px; }
 .drive-tag.epedal.on { opacity: 1; color: var(--green); background: rgba(61,220,151,.14); }
+.drive-tag.clim { top: 186px; letter-spacing: .04em; }
+.drive-tag.clim.on { opacity: 1; color: #ffb08a; background: rgba(255,138,92,.14); }
+.drive-tag.clim.on.cool { color: var(--blue); background: rgba(76,195,255,.14); }
 
 /* =====================================================================
    v2: settings, dashboard widgets, add-ons
@@ -354,7 +357,10 @@ label.btn { cursor: pointer; }
 .w-cells { flex: 1; display: flex; align-items: flex-end; gap: 1px; margin-top: 8px; }
 .w-cells i { flex: 1; background: var(--green); opacity: .8; border-radius: 1px; }
 .w-spark { flex: 1; width: 100%; margin-top: 8px; }
-.w .pw { gap: 8px; }
+.w .pw { flex: 1; display: flex; flex-direction: column; justify-content: space-evenly; gap: 8px; margin-top: 6px; }
+.w .pw-row { grid-template-columns: minmax(90px, 120px) 1fr 84px; font-size: 15px; }
+.w .pw-bar { height: 11px; }
+.w .pw-row b { font-size: 18px; }
 .w .tyres { margin-top: 8px; }
 .w .tyres b { font-size: 20px; }
 .w .tyres div { padding: 8px; }
@@ -655,6 +661,7 @@ body.car-screen {
 /* ECO and e-Pedal sit under the gear letter */
 .car-screen .drive-tag { top: calc(clamp(36px, 13vh, 76px) + 22px); bottom: auto; left: 16px; font-size: 13px; }
 .car-screen #epedalTag { top: calc(clamp(36px, 13vh, 76px) + 54px); }
+.car-screen #climTag { top: calc(clamp(36px, 13vh, 76px) + 86px); }
 .car-screen .road-name { font-size: 17px; }
 .car-screen .road-sign { transform: scale(1.25); transform-origin: top right; }
 .car-screen .road-next { font-size: 15px; }
@@ -700,3 +707,27 @@ body.car-screen {
 .car-screen .car-extras button { background: none; border: 0; color: var(--muted); font: 600 15px system-ui; padding: 12px 8px; border-radius: 12px; text-align: center; }
 .car-screen.car-menu .tabs { width: 190px; }
 .car-screen.car-no-pager #view-dash, .car-screen.car-no-pager #view-energy, .car-screen.car-no-pager #view-cells { margin-right: 0; }
+
+/* a simple stat tile grown taller to fill a gap: its number sits in the middle, a little bigger */
+.w.tall > .w-body > .w-val { margin: auto 0; font-size: clamp(30px, 4vw, 44px); }
+
+/* Glance (car screen only): six big tiles in a 3 × 2 grid filling the screen */
+.car-screen #view-glance.active { display: block; }
+.glance { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); grid-template-rows: repeat(2, minmax(0, 1fr)); gap: 10px;
+  height: calc(100vh - var(--car-t, 0px) - var(--car-b, 0px) - 70px); }
+.glance .tile { display: flex; flex-direction: column; padding: 12px 16px; min-height: 0; overflow: hidden; }
+.g-big { font-size: clamp(30px, 9vh, 52px); font-weight: 700; letter-spacing: -.02em; line-height: 1.05; margin: 4px 0 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.g-big small { font-size: .38em; font-weight: 600; color: var(--muted); margin-left: 4px; letter-spacing: 0; }
+.g-big.regen { color: var(--green); }
+.g-big.g-text { font-size: clamp(22px, 6.5vh, 34px); white-space: normal; }
+.g-big.g-text.on { color: #ffb08a; }
+.g-sub { display: flex; justify-content: space-between; align-items: baseline; margin-top: auto; color: var(--muted); font-size: 14px; }
+.g-sub + .g-sub { margin-top: 4px; }
+.g-sub b { color: var(--text); font-size: 18px; font-variant-numeric: tabular-nums; }
+.g-sub small { color: var(--muted); font-size: 12px; margin-left: 3px; }
+.g-meter { height: 10px; border-radius: 99px; background: var(--line); overflow: hidden; margin: 2px 0 8px; }
+.g-meter i { display: block; height: 100%; border-radius: 99px; }
+.g-bar { display: grid; grid-template-columns: 52px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.g-bar i { display: block; height: 8px; border-radius: 99px; background: var(--line); overflow: hidden; }
+.g-bar em { display: block; height: 100%; border-radius: 99px; }
+.g-bar b { text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }

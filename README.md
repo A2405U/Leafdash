@@ -143,6 +143,7 @@ Download the counties you drive in (England by county, plus Scotland and Wales),
 The Android app shows a Drive screen on the car's display through Android Auto. The phone keeps the one connection to the adapter and passes the car's values and its GPS to the car screen a few times a second, so there's nothing to connect on the car: connect on the phone, and the car screen follows.
 
 - **Layout:** made for small wide screens like 800 × 480: big speed and gear, the power reading beside its bar, the road, and no widgets. The tabs (Drive, Dash, Energy, Cells; never Debug) open from **☰**. Android Auto passes taps on but not swipes, so **▲ ▼** on the right page through tabs taller than the screen (they can be turned off in ☰, for the full width). Where the car passes swipes on, they scroll too. **Reload car screen** is in ☰ as well. Android Auto requires one button of its own at the top right; it opens ☰ and shows for a few seconds after a touch.
+- **Glance** (car screen only, in ☰ beside Drive): six big tiles for a quick look: battery and range, power and where it goes, efficiency, the trip so far, temperatures and climate. Handy with Drive on the phone.
 - **Road size:** Small, Normal or Large (Settings → Drive screen → Car screen road size, in the Android app). With no widgets under the road, the road and car are drawn bigger than on the phone.
 - **Testing at home:** with the phone in Demo, the car screen follows the phone's Demo on the same made-up map, so the Demo test panel on the phone drives it too. Android Auto's Desktop Head Unit (in Android Studio's SDK tools) set to 800 × 480 shows it as on a 2021 Leaf (see `android/README.md`). For a quick look at the layout without a phone, open `index.html?car&demo` in a browser sized 800 × 480.
 - **States:** "Open Leaf Dash on your phone" when the phone app isn't open; "Not connected" or "Connecting…" while the phone isn't connected; its own Demo when the phone is in Demo.
@@ -176,6 +177,10 @@ Settings, prices, the dashboard layout, the charge log and the battery history l
 ## Roadside scenery (Settings → Drive screen)
 
 Trees, hedges, houses, lamp posts and fences beside the road, in the same outline look as the road, with green only for leaves and hedges. It's drawn by the app, so nothing extra is downloaded. With real road shape on, the mix follows the road: houses and lamp posts on 30 mph streets, hedgerows and trees on country roads, tall lamp posts on dual carriageways. Junctions, roundabouts, lights and zebras are kept clear, and the same stretch of road always looks the same. Turn it off under **Scenery**.
+
+## Climate on the Drive screen
+
+While the climate is running, a tag under ECO and e-Pedal says what it's doing (Heat, A/C, Fan, Rear demist) and the heater's power.
 
 ## Lights on the Drive screen
 
