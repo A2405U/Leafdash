@@ -46,7 +46,7 @@ if (!CAR.isCar && typeof window.LeafNative?.toCar === 'function') {
     if (full) lastFull = now;
     // what the phone works out beside the raw values, so the car screen shows the same: the lamps (headlights,
     // fog, indicators, brake…, from readings kept outside S.data) and the trip totals for the Energy tab
-    const x = { lights: carLights(S.data), trip: { used: T.used, regen: T.regen, peak: T.peak, peakRegen: T.peakRegen, since: T.since } };
+    const x = { lights: carLights(S.data), trip: { used: T.used, regen: T.regen, peak: T.peak, peakRegen: T.peakRegen, since: T.since, miles: T.miles || 0 } };
     const xj = JSON.stringify(x);
     const msg = { k: 'd', mode: S.mode, d };
     if (full || xj !== lastX) { msg.x = x; lastX = xj; }
@@ -152,6 +152,9 @@ if (CAR.isCar) {
   btn.addEventListener('click', () => window.__leafCarMenu());
   document.body.appendChild(btn);
   document.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => { window.__leafCarMenu(false); scrollTo(0, 0); }));
+  // Glance: a car-only tab beside Drive, six big tiles for a quick look (Drive can be on the phone meanwhile)
+  carGlanceSetup();
+
   // In the ☰ menu, under the tabs: the page buttons on or off (kept on this car screen only), and a reload
   const PREF = 'leafdash.carscreen';
   const pref = (() => { try { return JSON.parse(localStorage.getItem(PREF)) || {}; } catch { return {}; } })();
@@ -195,4 +198,46 @@ if (CAR.isCar) {
       carMsg(['Open Leaf Dash on your phone', 'The car screen shows what the phone app reads from the car.']);
     }
   }, 1000);
+}
+
+/* ---------------- Glance (car screen only) ---------------- */
+function carGlanceSetup() {
+  const sec = document.createElement('section');
+  sec.id = 'view-glance'; sec.className = 'view';
+  sec.innerHTML = `<div class="glance">${['battery', 'power', 'eff', 'trip', 'temps', 'climate'].map(k => `<div class="tile g-${k}" data-g="${k}"></div>`).join('')}</div>`;
+  document.querySelector('main').appendChild(sec);
+  const btn = document.createElement('button');
+  btn.dataset.view = 'glance'; btn.textContent = 'Glance';
+  document.querySelector('.tabs button[data-view="drive"]').after(btn);
+  btn.addEventListener('click', () => {
+    S.view = 'glance';
+    document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('active', b === btn));
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === 'view-glance'));
+    window.__leafCarMenu(false); scrollTo(0, 0);
+    carGlance();
+  });
+  LeafDash.on('data', () => { if (S.view === 'glance') carGlance(); });
+  setInterval(() => { if (S.view === 'glance') carGlance(); }, 1000);
+}
+
+function carGlance() {
+  const f = id => fmtMetric(id), d = S.data;
+  const big = (m, cls = '') => `<div class="g-big ${cls}">${esc(m.v)}<small>${esc(m.u)}</small></div>`;
+  const sub = (label, m) => `<div class="g-sub"><span>${esc(label)}</span><b>${esc(m.v)}<small>${esc(m.u)}</small></b></div>`;
+  const bar = (label, v, max, colour) => `<div class="g-bar"><span>${esc(label)}</span><i><em style="width:${v == null ? 0 : Math.min(100, Math.max(0, v) / max * 100)}%;background:${colour}"></em></i><b>${v == null ? '--' : v.toFixed(1)}</b></div>`;
+  const put = (k, html) => { const el = document.querySelector(`#view-glance [data-g="${k}"]`); if (el) el.innerHTML = html; };
+  const soc = d.soc;
+  put('battery', `<div class="label">Battery</div>${big(f('soc'))}
+    <div class="g-meter"><i style="width:${soc == null ? 0 : Math.max(0, Math.min(100, soc))}%;background:${soc != null && soc < 15 ? 'var(--red)' : soc != null && soc < 25 ? 'var(--amber)' : 'var(--green)'}"></i></div>
+    ${sub('Range', f('range'))}`);
+  put('power', `<div class="label">Power</div>${big(f('kw'), (d.kw ?? 0) < 0 ? 'regen' : '')}
+    ${bar('Motor', d.motorKw, 80, 'var(--text)')}${bar('Heater', d.heaterKw, 5, '#ff8a5c')}${bar('12V', d.auxKw, 1.5, 'var(--green)')}`);
+  put('eff', `<div class="label">Efficiency</div>${big(f('effRecent'))}${sub('This trip', f('eff'))}`);
+  const miles = T.miles || 0, mi = isMph() ? miles : miles * 1.609344;
+  put('trip', `<div class="label">Trip</div><div class="g-big">${mi.toFixed(1)}<small>${distU()}</small></div>
+    ${sub('Used', f('tripUsed'))}${sub('Regen', f('tripRegen'))}`);
+  put('temps', `<div class="label">Battery temp</div>${big(f('packTemp'))}${sub('Outside', f('outside'))}`);
+  const clim = climateText(d);
+  put('climate', `<div class="label">Climate</div><div class="g-big g-text ${d.climateOn ? 'on' : ''}">${esc(clim ?? '--')}</div>
+    ${sub('Heater', f('heaterKw'))}`);
 }

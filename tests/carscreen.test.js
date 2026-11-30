@@ -51,8 +51,13 @@ module.exports = async ({ browser, base, assert, note }) => {
   await page.click('#carMenuBtn');
   const menu = await page.evaluate(() => ({ open: document.body.classList.contains('car-menu'), tabs: [...document.querySelectorAll('.tabs button[data-view]')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent),
     sceneBottom: $('drive').getBoundingClientRect().bottom }));
-  assert.ok(menu.open && menu.tabs.join() === 'Drive,Dash,Energy,Cells', `menu: ${JSON.stringify(menu)}`);
+  assert.ok(menu.open && menu.tabs.join() === 'Drive,Glance,Dash,Energy,Cells', `menu: ${JSON.stringify(menu)}`);
   assert.ok(menu.sceneBottom <= 480 - 66 + 1, `the drive scene runs under Android Auto's bar (bottom ${menu.sceneBottom})`);
+  // Glance: six tiles filled from the phone's values
+  await page.click('.tabs button[data-view="glance"]');
+  const gl = await until(page, () => S.view === 'glance' && document.querySelectorAll('#view-glance .tile .g-big').length === 6 && document.querySelector('#view-glance [data-g="battery"]').textContent, 3000);
+  assert.ok(gl && /64\.2/.test(gl), `Glance: ${gl}`);
+  await page.click('#carMenuBtn');
   await page.click('.tabs button[data-view="dash"]');
   assert.ok(await page.evaluate(() => S.view === 'dash' && !document.body.classList.contains('car-menu')), 'a tab in the menu did not switch the view and close the menu');
   // ▲ ▼ page through a tab taller than the screen (Android Auto passes taps, not swipes)

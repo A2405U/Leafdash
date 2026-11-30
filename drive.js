@@ -306,6 +306,10 @@ function renderDriveInfo() {
   gb.className = 'gear-big' + (d.gear ? ' on' : '') + (d.gear === 'R' ? ' rev' : '');
 
   $('epedalTag').classList.toggle('on', !!d.ePedal);
+  // climate running: what it's doing (Heat, A/C, Fan, Rear demist) and the heater's power, under ECO and e-Pedal
+  const clim = d.climateOn ? climateText(d) : null, ct = $('climTag');
+  ct.textContent = clim ? `${clim}${d.heaterKw > 0.1 ? ` · ${d.heaterKw.toFixed(1)} kW` : ''}` : '';
+  ct.className = 'drive-tag clim' + (clim ? (d.acOn && !(d.heaterKw > 0.1) ? ' on cool' : ' on') : '');
   const tag = $('driveTag');
   const warp = DR.P > 0.05;
   tag.textContent = d.eco ? 'ECO' : warp ? 'WARP' : '';

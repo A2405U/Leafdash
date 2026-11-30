@@ -26,11 +26,11 @@ const CAR_DIDS = [
   { key: 'ePedalRaw',  ecu: 'vcm', did: '131A', tier: 1, drive: 3,  len: 1, dec: v => v[0] },        // as often as ECO (131B): both are switches you press
   { key: 'auxKw',      ecu: 'vcm', did: '1152', tier: 5, drive: 15,  len: 1, dec: v => v[0] * 100 / 1000, unit: 'kW' },
   // climate (confirmed on a 2021 ZE1 with a step-by-step mode scan)
-  { key: 'climRaw',    ecu: 'vcm', did: '1323', tier: 3, drive: 10,  len: 1, dec: v => v[0] },            // 0x20 = climate running
+  { key: 'climRaw',    ecu: 'vcm', did: '1323', tier: 2, drive: 5,  len: 1, dec: v => v[0] },             // 0x20 = climate running (Drive screen tag)
   { key: 'hvacRaw',    ecu: 'vcm', did: '131B', tier: 1, drive: 3,  len: 1, dec: v => v[0] },            // 0x01 = A/C, 0x10 = ECO, 0x20 = rear demister
   { key: 'acCompRpm',  ecu: 'vcm', did: '1178', tier: 5, drive: 30,  len: 2, dec: v => u16(v, 0), unit: 'rpm' },
   { key: 'acCoilTemp', ecu: 'vcm', did: '1263', tier: 5, drive: 30,  len: 1, dec: v => v[0] / 2 - 40, unit: '°C' },
-  { key: 'heaterKw',   ecu: 'vcm', did: '1262', tier: 5, drive: 10,  len: 1, dec: v => v[0] * 250 / 1000, unit: 'kW' },
+  { key: 'heaterKw',   ecu: 'vcm', did: '1262', tier: 3, drive: 5,  len: 1, dec: v => v[0] * 250 / 1000, unit: 'kW' },
   { key: 'aux12A',     ecu: 'vcm', did: '1183', tier: 5, drive: 15,  len: 2, dec: v => s16(v, 0) / 256, unit: 'A' },
   { key: 'aux12V',     ecu: 'vcm', did: '1103', tier: 10, len: 1, dec: v => v[0] * 0.08, unit: 'V' },
   { key: 'ready',      ecu: 'vcm', did: '1304', tier: 5, drive: 30,  len: 1, dec: v => (v[0] & 0x80) === 0x80 },
