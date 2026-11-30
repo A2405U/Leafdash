@@ -54,17 +54,30 @@ To get the app file: GitHub → **Actions** → the latest **Android app** run �
 adb forward tcp:5277 tcp:5277
 ```
 
-3. Start the simulator from the `extras/google/auto/` folder:
+3. **Set it up like a 2021 Leaf's screen** (800 × 480, touch). Save this as `leaf.ini` next to `desktop-head-unit`:
 
-```bash
-./desktop-head-unit
+```ini
+[general]
+touch = true
+
+[display]
+resolution = 800x480
+dpi = 160
 ```
 
-(On Windows it's `desktop-head-unit.exe`.)
+4. Start the simulator from the `extras/google/auto/` folder with that file:
 
-4. An Android Auto screen appears on the computer. Open its app launcher and choose **Leaf Dash**.
+```bash
+./desktop-head-unit -c leaf.ini
+```
 
-**What to look for:** the Leaf Dash Drive screen, with the road moving, on the simulated car display.
+(On Windows it's `desktop-head-unit.exe -c leaf.ini`.)
+
+5. An Android Auto screen appears on the computer. Open its app launcher and choose **Leaf Dash**.
+
+**Testing without the car:** on the phone, tap **Demo**. The car screen follows the phone's Demo on the same made-up map, so the phone's **Demo test panel** drives it too: lights, gear, ECO, e-Pedal, charging, a slow link, a drop-out, losing GPS, jumping to junctions. Taps and swipes with the mouse behave as on the car's touchscreen, Android Auto's own buttons and bottom bar included. Put the phone app in the background or lock the phone to check the car screen keeps going.
+
+**Just the layout, no phone:** open `index.html?car&demo` (on the website or a local copy) in a browser window sized 800 × 480. It runs its own Demo.
 
 ## The real car
 

@@ -23,10 +23,17 @@ module.exports = async ({ browser, base, assert, note }) => {
   });
   assert.ok(start.car && /Open Leaf Dash on your phone/.test(start.msg) && start.header === 'none' && start.mode === 'off', `car page at start: ${JSON.stringify(start)}`);
 
-  // phone in Demo → the car screen runs its own Demo
+  // phone in Demo → the car screen follows the phone's Demo on the same made-up map (its test panel drives both)
   await page.evaluate(() => { window.__hb = 'demo'; window.__hbt = setInterval(() => __leafFromPhone(JSON.stringify({ k: 'hb', mode: __hb })), 500); });
-  const demo = await until(page, () => S.mode === 'demo' && $('carMsg').classList.contains('hidden') && !S.mirror && S.data.speed != null && true, 6000);
-  assert.ok(demo, 'the car screen did not run Demo when the phone was in Demo');
+  const demo = await until(page, () => S.mirror && CAR.demoMap && OSM.ways.size > 0 && !DRT.on && $('carMsg').classList.contains('hidden') && true, 6000);
+  assert.ok(demo, 'the car screen did not follow the phone\'s Demo');
+  const dmo = await page.evaluate(async () => {
+    __leafFromPhone(JSON.stringify({ k: 'd', mode: 'demo', d: { speed: 32, gear: 'D', kw: 15 }, x: { lights: { low: true, tail: true } } }));
+    __leafFromPhone(JSON.stringify({ k: 'gps', lat: 51.5072, lon: -0.1276, hdg: 0, spd: 9, fake: true }));
+    await new Promise(r => setTimeout(r, 300));
+    return { speed: S.data.speed, low: carLights(S.data).low, fix: OSM.lastFixAt > 0 };
+  });
+  assert.ok(dmo.speed === 32 && dmo.low && dmo.fix, `the phone's Demo values or fixes didn't reach the car screen: ${JSON.stringify(dmo)}`);
 
   // phone live → the car screen shows the phone's values, labelled as the car's
   await page.evaluate(() => { __hb = 'on'; __leafFromPhone(JSON.stringify({ k: 'd', mode: 'on', d: { speed: 48.3, gear: 'D', kw: 21.5, soc: 64.2 } })); });
@@ -42,7 +49,7 @@ module.exports = async ({ browser, base, assert, note }) => {
 
   // ☰: the tabs, without Debug; Android Auto's bottom bar kept clear
   await page.click('#carMenuBtn');
-  const menu = await page.evaluate(() => ({ open: document.body.classList.contains('car-menu'), tabs: [...document.querySelectorAll('.tabs button')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent),
+  const menu = await page.evaluate(() => ({ open: document.body.classList.contains('car-menu'), tabs: [...document.querySelectorAll('.tabs button[data-view]')].filter(b => getComputedStyle(b).display !== 'none').map(b => b.textContent),
     sceneBottom: $('drive').getBoundingClientRect().bottom }));
   assert.ok(menu.open && menu.tabs.join() === 'Drive,Dash,Energy,Cells', `menu: ${JSON.stringify(menu)}`);
   assert.ok(menu.sceneBottom <= 480 - 66 + 1, `the drive scene runs under Android Auto's bar (bottom ${menu.sceneBottom})`);
@@ -53,6 +60,13 @@ module.exports = async ({ browser, base, assert, note }) => {
   assert.ok(pg, 'no page buttons on the Dash tab');
   await page.click('.car-pager [data-p="1"]');
   assert.ok(await until(page, () => scrollY > 100, 3000), 'the ▼ button did not scroll down');
+  // ☰ → "▲ ▼ buttons: off" hides them (and is remembered on this car screen); on again brings them back
+  await page.click('#carMenuBtn'); await page.click('[data-car="pager"]');
+  const off = await until(page, () => document.querySelector('.car-pager').classList.contains('hidden') && JSON.parse(localStorage.getItem('leafdash.carscreen')).pager === false, 2000);
+  assert.ok(off, 'the page buttons did not turn off from the menu');
+  await page.click('[data-car="pager"]');
+  assert.ok(await until(page, () => !document.querySelector('.car-pager').classList.contains('hidden'), 2000), 'the page buttons did not come back');
+  await page.evaluate(() => __leafCarMenu(false));
   await page.evaluate(() => showView('drive'));
   assert.ok(await until(page, () => document.querySelector('.car-pager').classList.contains('hidden'), 2000), 'page buttons showing on the Drive tab');
 
@@ -94,8 +108,21 @@ module.exports = async ({ browser, base, assert, note }) => {
   // the app's own side is told the connection state (it repeats the heartbeat and keeps the app running)
   const modes = await ph.evaluate(() => [...new Set(__carMode)]);
   assert.ok(modes.includes('on:normal'), `the app wasn't told the phone is connected: ${modes}`);
+  // the phone in Demo sends its values and the demo route's fixes, so the car screen can follow it
+  await ph.evaluate(() => { disconnect(); __sentCar.length = 0; startDemo(); });
+  const dsent = await until(ph, () => __sentCar.some(m => m.k === 'd' && m.mode === 'demo') && __sentCar.some(m => m.k === 'gps' && m.fake) && true, 8000);
+  assert.ok(dsent, 'the phone in Demo did not send its values and fixes to the car screen');
   await pctx.close();
 
   assert.deepStrictEqual(errors, [], 'page errors');
-  note(`car page: message → own Demo → phone's live values (30 mph, no demo label, its lamps and trip totals, real history) → message again; menu without Debug; ▲ ▼ page buttons; clear of AA's bar; saves nothing. ▲ ▼ page the Dash tab. A new car screen gets everything. Phone sends ${sent.length} messages (${kinds}) and the cells`);
+  // index.html?car&demo: the car screen on its own, running its own Demo (for checking the layout in a browser)
+  const alone = await browser.newContext({ viewport: { width: 800, height: 480 } });
+  const ap = await alone.newPage(); ap.on('pageerror', e => errors.push('alone: ' + e.message));
+  await ap.route(/overpass/, r => r.abort());
+  await ap.goto(base + '?car&demo');
+  const own = await until(ap, () => S.mode === 'demo' && DRT.on && (!$('carMsg') || $('carMsg').classList.contains('hidden')) && S.data.speed != null && true, 8000);
+  assert.ok(own, 'index.html?car&demo did not run its own Demo');
+  await alone.close();
+
+  note(`car page: message → the phone's Demo (same map, its values and fixes) → phone's live values (30 mph, no demo label, its lamps and trip totals, real history) → message again; menu without Debug; ▲ ▼ page buttons; clear of AA's bar; saves nothing. ▲ ▼ page the Dash tab. A new car screen gets everything. Phone sends ${sent.length} messages (${kinds}) and the cells`);
 };
